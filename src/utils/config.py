@@ -1,8 +1,8 @@
 MENU_PRINCIPAL = """Menu Principal
 1 - Relatórios
-2 - Inserir Registros
-3 - Atualizar Registros
-4 - Remover Registros
+2 - Inserir Documentos
+3 - Atualizar Documentos
+4 - Remover Documentos
 5 - Sair
 """
 
