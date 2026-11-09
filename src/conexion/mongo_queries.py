@@ -1,8 +1,7 @@
-###########################################################################
 # Conexão com o MongoDB, baseada no exemplo do professor (example_crud_mongo).
 # Ajustes: lê as credenciais do .env (ou de variáveis de ambiente) e
 # gera o próximo ID numérico das coleções, já que o MongoDB não tem sequence.
-###########################################################################
+
 import os
 from pathlib import Path
 from urllib.parse import quote_plus
