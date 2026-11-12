@@ -1,6 +1,8 @@
 # Sistema de Manutenção de Equipamentos
 
-Projeto acadêmico de integração entre linguagem de programação e banco de dados para a disciplina de Banco de Dados. O sistema gerencia fornecedores, equipamentos e manutenções, com operações de cadastro, consulta, atualização, exclusão e relatórios.
+Projeto acadêmico de integração entre linguagem de programação e banco de dados não relacional para a disciplina de Banco de Dados. O sistema gerencia fornecedores, equipamentos e manutenções, com operações de cadastro, consulta, atualização, exclusão e relatórios.
+
+Esta é a versão da C3, com o MongoDB. Ela reaproveita o projeto da C2, feito com Oracle, e troca as consultas SQL por comandos do MongoDB. Os dados iniciais vêm do Oracle, copiados por um script de migração.
 
 - **Disciplina:** Banco de Dados
 - **Professor:** Howard Roatti
@@ -8,31 +10,33 @@ Projeto acadêmico de integração entre linguagem de programação e banco de d
 
 ## Integrantes
 
-- Vanessa Lonardelli 
-- Lucas Aguiar 
+- Vanessa Lonardelli
+- Lucas Aguiar
 - Carlos Henrique Fraga
 
 ## Tecnologias utilizadas
 
 - **Linguagem:** Python 3.12
-- **Banco de dados:** Oracle Database 21c XE (contêiner Docker da VM da disciplina)
+- **Banco de dados:** MongoDB (contêiner Docker da VM da disciplina)
+- **Banco de origem dos dados:** Oracle Database 21c XE (projeto da C2, usado somente pelo script de migração)
 - **Sistema operacional:** Linux (VM da disciplina, Ubuntu 24.04)
-- **Bibliotecas:** oracledb (conexão com o Oracle) e pandas (exibição das consultas)
+- **Bibliotecas:** pymongo (conexão com o MongoDB), oracledb (leitura do Oracle na migração) e pandas (exibição das consultas)
 
 ## Execução no Linux
 
-Requisitos: VM da disciplina com Python 3.12, suporte a ambientes virtuais e Oracle Database 21c XE em execução, com o serviço XEPDB1 acessível.
+Requisitos: VM da disciplina com Python 3.12, suporte a ambientes virtuais e os contêineres do Oracle e do MongoDB.
 
-### 1. Iniciar o Oracle
+### 1. Iniciar o Oracle e o MongoDB
 
-Na VM, inicie o contêiner do Oracle:
+Na VM, inicie os dois contêineres:
 
 ```bash
 cd ~/database_services
 docker compose up -d oracle
+docker compose up -d mongo
 ```
 
-Aguarde a mensagem `DATABASE IS READY TO USE!`, que pode ser acompanhada com:
+O Oracle é necessário apenas para a migração dos dados (passo 5). Aguarde a mensagem `DATABASE IS READY TO USE!`, que pode ser acompanhada com:
 
 ```bash
 docker compose logs -f oracle
@@ -50,13 +54,13 @@ source .venv/bin/activate
 python3 -m pip install -r requirements.txt
 ```
 
-### 3. Preparar o banco de dados
+### 3. Preparar o Oracle (somente se as tabelas da C2 ainda não existirem)
 
-Na primeira instalação, conecte-se ao schema `labdatabase` pelo SQL Developer ou pelo DBeaver (host `localhost`, porta `1521`, service name `XEPDB1`). Abra [sql/create_tables_manutencao.sql](sql/create_tables_manutencao.sql) e execute o arquivo como script. Ele cria as três tabelas, os relacionamentos e as sequências, insere registros de exemplo e confirma a transação.
+A migração lê as tabelas criadas na C2. Se elas ainda não existirem no schema `labdatabase`, conecte-se pelo SQL Developer ou pelo DBeaver (host `localhost`, porta `1521`, service name `XEPDB1`), abra [sql/create_tables_manutencao.sql](sql/create_tables_manutencao.sql) e execute o arquivo como script. Ele cria as três tabelas, os relacionamentos e as sequências e insere registros de exemplo.
 
-Execute esse script somente em um schema vazio, com permissão para criar tabelas e sequências. Se as tabelas já estiverem preparadas, siga para a configuração da conexão, preservando os dados existentes.
+Execute esse script somente em um schema vazio. Se as tabelas já existirem, siga para o próximo passo.
 
-### 4. Configurar a conexão
+### 4. Configurar as conexões
 
 Na raiz do projeto, crie a configuração local a partir do modelo:
 
@@ -65,19 +69,38 @@ cp -n .env.example .env
 chmod 600 .env
 ```
 
-Edite o arquivo `.env` (o arquivo sem `.example` no nome), informando o usuário `labdatabase`, a senha do labdatabase da VM da disciplina e o endereço do serviço Oracle:
+Edite o arquivo `.env` (o arquivo sem `.example` no nome) e preencha as linhas do Oracle e do MongoDB:
 
 ```dotenv
 ORACLE_USER=labdatabase
 ORACLE_PASSWORD=senha_do_labdatabase
 ORACLE_DSN=127.0.0.1:1521/XEPDB1
+MONGO_USER=usuario_do_mongodb
+MONGO_PASSWORD=senha_do_mongodb
+MONGO_HOST=localhost
+MONGO_PORT=27017
+MONGO_DB=manutencao_equipamentos
 ```
 
-Variáveis de ambiente com esses nomes têm prioridade sobre o `.env`. Mantenha as credenciais apenas na configuração local; `.env` e `.venv/` são ignorados pelo Git.
+Use o usuário e a senha do MongoDB configurados no `docker compose` da VM da disciplina. Variáveis de ambiente com esses nomes têm prioridade sobre o `.env`. Mantenha as credenciais apenas na configuração local; `.env` e `.venv/` são ignorados pelo Git.
 
-### 5. Iniciar a aplicação
+### 5. Migrar os dados do Oracle para o MongoDB
 
-Com o banco disponível, execute a partir da raiz do projeto:
+Com o Oracle e o MongoDB ligados, execute o script de migração uma vez:
+
+```bash
+source .venv/bin/activate
+cd src
+python3 createCollectionsAndData.py
+```
+
+O script cria as coleções `fornecedores`, `equipamentos` e `manutencoes`, com os mesmos nomes das tabelas da C2. Depois, copia cada registro do Oracle como um documento e cria índices únicos para os IDs, o CNPJ e o número de série.
+
+Atenção: o script apaga e recria as coleções. Execute-o novamente apenas se quiser voltar aos dados do Oracle, descartando o que foi alterado no MongoDB.
+
+### 6. Iniciar a aplicação
+
+Com o MongoDB disponível, execute a partir da raiz do projeto:
 
 ```bash
 source .venv/bin/activate
@@ -85,38 +108,22 @@ cd src
 python3 principal.py
 ```
 
-Nas próximas execuções, basta iniciar o Oracle (passo 1) e repetir este passo; a instalação das dependências e a criação das tabelas não precisam ser refeitas.
+Nas próximas execuções, basta iniciar o MongoDB (`docker compose up -d mongo`) e repetir este passo. O Oracle não é necessário para usar a aplicação.
 
 ## Utilização
 
-A tela inicial apresenta o nome do sistema, os integrantes, o professor, a disciplina e a quantidade de registros em cada tabela. O menu principal oferece relatórios, inserção, atualização, remoção e saída. Os submenus permitem escolher fornecedores, equipamentos ou manutenções, repetir operações e retornar ao menu principal.
+A tela inicial apresenta o nome do sistema, os integrantes, o professor, a disciplina e a quantidade de documentos em cada coleção. O menu principal oferece relatórios, inserção, atualização, remoção e saída. Os submenus permitem escolher fornecedores, equipamentos ou manutenções, repetir operações e retornar ao menu principal.
 
-Cadastre primeiro o fornecedor, depois o equipamento e, por fim, a manutenção. Os IDs são gerados por sequências Oracle. Para atualizar ou remover, selecione o registro listado e siga as solicitações do menu. A exclusão solicita confirmação; quando houver registros relacionados, há uma confirmação adicional. Para preservar os registros dependentes, responda `N`.
+Cadastre primeiro o fornecedor, depois o equipamento e, por fim, a manutenção. Os IDs são numéricos e gerados pela aplicação: o próximo ID é o maior existente na coleção mais um, já que o MongoDB não tem sequências. Para atualizar ou remover, selecione o documento listado e siga as solicitações do menu.
+
+A exclusão solicita confirmação. Como o MongoDB não tem chave estrangeira, a aplicação verifica se há documentos relacionados em outra coleção, como manutenções de um equipamento. Nesse caso, pede uma confirmação adicional para removê-los também. Para preservar os documentos dependentes, responda `N`.
 
 Os relatórios disponíveis são:
 
-- **Custo Total de Manutenções por Equipamento:** utiliza agrupamento (`GROUP BY`) para mostrar a quantidade de manutenções e o custo total por equipamento.
-- **Manutenções com Equipamento e Fornecedor:** utiliza junção (`JOIN`) para apresentar os dados relacionados das três tabelas.
+- **Custo Total de Manutenções por Equipamento:** usa o pipeline de agregação com `$group` (equivalente ao `GROUP BY`) para mostrar a quantidade de manutenções e o custo total de cada equipamento.
+- **Manutenções com Equipamento e Fornecedor:** junta as três coleções para apresentar os dados relacionados.
 
-As consultas dos relatórios estão na pasta `src/sql/`.
-
-## Testes realizados
-
-Testes manuais executados na VM da disciplina, com o Oracle em execução, em 29/10/2026:
-
-| Funcionalidade | Cenário testado | Resultado |
-|---|---|---|
-| Tela inicial | Exibição dos integrantes e da contagem de registros das três tabelas | Aprovado |
-| Relatórios | Custo total por equipamento (`GROUP BY`) e manutenções com equipamento e fornecedor (`JOIN`) | Aprovado |
-| Inserir | Inserção nas três tabelas e pergunta para inserir mais registros | Aprovado |
-| Inserir | Recusa de CNPJ já cadastrado e de equipamento inexistente | Aprovado |
-| Atualizar | Atualização nas três tabelas com exibição do registro atualizado | Aprovado |
-| Remover | Remoção com confirmação e retorno ao menu ao responder `N` | Aprovado |
-| Remover | Bloqueio da exclusão de equipamento com manutenções (FK) | Aprovado |
-| Remover | Exclusão em cascata de fornecedor com equipamento, após confirmação | Aprovado |
-| Menu | Opção inválida e saída do sistema | Aprovado |
-
-### Testes automatizados
+## Testes
 
 Para executar os testes unitários, abra um terminal na raiz do projeto:
 
@@ -125,15 +132,16 @@ source .venv/bin/activate
 python3 -m unittest discover -s tests -t . -v
 ```
 
-Os testes de integração com Oracle utilizam configuração separada e não são necessários para iniciar a aplicação. Os detalhes estão na [documentação técnica](docs/MANUTENCOES_LUCAS.md).
+Os detalhes dos testes estão na [documentação técnica](docs/MANUTENCOES_LUCAS.md).
 
 ## Documentação
 
 - [Diagrama relacional](docs/diagrama_relacional_manutencao.png)
-- [Script de criação do banco](sql/create_tables_manutencao.sql)
+- [Script de criação das tabelas no Oracle (origem da migração)](sql/create_tables_manutencao.sql)
+- [Script de migração e criação das coleções](src/createCollectionsAndData.py)
 - [Registro de uso de IA](PROMPTS.md)
 - [Roteiro de demonstração](docs/ROTEIRO_VIDEO.md)
 
 ## Vídeo demonstrativo
 
-[Link do YouTube.](https://www.youtube.com/watch?v=i2YcSFEKxT0)
+Link do YouTube: a adicionar após a publicação.
