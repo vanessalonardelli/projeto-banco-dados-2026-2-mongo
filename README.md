@@ -82,7 +82,7 @@ MONGO_PORT=27017
 MONGO_DB=manutencao_equipamentos
 ```
 
-Use o usuário e a senha do MongoDB configurados no `docker compose` da VM da disciplina. Variáveis de ambiente com esses nomes têm prioridade sobre o `.env`. Mantenha as credenciais apenas na configuração local; `.env` e `.venv/` são ignorados pelo Git.
+No MongoDB, use o usuário `mongoadmin` e a senha indicados no arquivo `AMBIENTE.txt` da VM da disciplina. O usuário `labdatabase`, usado no projeto de exemplo do professor, não existe no MongoDB da VM. Variáveis de ambiente com esses nomes têm prioridade sobre o `.env`. Mantenha as credenciais apenas na configuração local; `.env` e `.venv/` são ignorados pelo Git.
 
 ### 5. Migrar os dados do Oracle para o MongoDB
 
@@ -121,7 +121,24 @@ A exclusão solicita confirmação. Como o MongoDB não tem chave estrangeira, a
 Os relatórios disponíveis são:
 
 - **Custo Total de Manutenções por Equipamento:** usa o pipeline de agregação com `$group` (equivalente ao `GROUP BY`) para mostrar a quantidade de manutenções e o custo total de cada equipamento.
-- **Manutenções com Equipamento e Fornecedor:** junta as três coleções para apresentar os dados relacionados.
+- **Manutenções com Equipamento e Fornecedor:** usa o pipeline de agregação com `$lookup` (equivalente ao `JOIN`) para juntar as três coleções e apresentar os dados relacionados.
+
+## Testes realizados
+
+Testes manuais executados na VM da disciplina, com o MongoDB em execução, em 18/11/2026:
+
+| Funcionalidade | Cenário testado | Resultado |
+| --- | --- | --- |
+| Migração | Criação das três coleções com os dados do Oracle e dos índices únicos | Aprovado |
+| Tela inicial | Exibição dos integrantes e da contagem de documentos das três coleções | Aprovado |
+| Relatórios | Custo por equipamento (`$group`) e manutenções com equipamento e fornecedor (`$lookup`) | Aprovado |
+| Inserir | Inserção nas três coleções e pergunta para inserir mais documentos | Aprovado |
+| Inserir | Recusa de CNPJ e de número de série já cadastrados | Aprovado |
+| Atualizar | Atualização nas três coleções com exibição do documento atualizado | Aprovado |
+| Remover | Remoção com confirmação e retorno ao menu ao responder `N` | Aprovado |
+| Remover | Bloqueio da exclusão de equipamento com manutenções | Aprovado |
+| Remover | Exclusão em cascata de fornecedor com equipamento, após confirmação | Aprovado |
+| Menu | Opção inválida e saída do sistema | Aprovado |
 
 ## Testes
 
