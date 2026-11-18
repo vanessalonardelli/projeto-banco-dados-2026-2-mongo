@@ -3,7 +3,7 @@ import unittest
 from contextlib import redirect_stdout
 from unittest.mock import Mock, call, patch
 
-import oracledb
+from pymongo.errors import ConnectionFailure
 import principal
 from reports.relatorios import Relatorio
 
@@ -37,7 +37,7 @@ class TestPrincipal(unittest.TestCase):
         self.assertNotIn("Deseja remover mais", texto)
 
     def test_interface_error_na_operacao_nao_encerra(self):
-        with patch.object(principal, "inserir", side_effect=oracledb.InterfaceError("encerrada")):
+        with patch.object(principal, "inserir", side_effect=ConnectionFailure("encerrada")):
             texto = self.executar(["2", "1", "n", "5"])
         self.assertIn("Verifique a conexão", texto)
         self.assertIn("Obrigado", texto)
@@ -52,11 +52,16 @@ class TestPrincipal(unittest.TestCase):
             texto = self.executar(["2", "1", "talvez", "n", "5"])
         self.assertIn("Resposta inválida", texto)
 
-    def test_relatorio_carrega_somente_as_duas_consultas_atuais(self):
-        relatorio = Relatorio()
-        self.assertIn("GROUP BY", relatorio.query_relatorio_custo_por_equipamento)
-        self.assertIn("JOIN fornecedores", relatorio.query_relatorio_manutencoes)
-        self.assertFalse(relatorio.query_relatorio_manutencoes.endswith(";"))
+    def test_relatorio_nao_depende_de_arquivos_sql(self):
+        with patch("pathlib.Path.read_text", side_effect=AssertionError("SQL não deve ser lido")):
+            relatorio = Relatorio()
+        self.assertTrue(any("$group" in estagio for estagio in relatorio.pipeline_custo_por_equipamento))
+
+    def test_erro_mongodb_no_splash_nao_encerra_menu(self):
+        with patch.object(principal.tela_inicial, "get_updated_screen", side_effect=ConnectionFailure("teste")), patch("builtins.input", return_value="5"), redirect_stdout(io.StringIO()) as saida:
+            principal.run()
+        self.assertIn("conexão MongoDB", saida.getvalue())
+        self.assertIn("Obrigado", saida.getvalue())
 
     def test_cancelamento_dos_controladores_compartilhados(self):
         from controller.controller_fornecedor import Controller_Fornecedor
@@ -67,6 +72,7 @@ class TestPrincipal(unittest.TestCase):
         ):
             with self.subTest(classe=classe):
                 controller = classe()
-                with patch(modulo + ".OracleQueries") as oracle, patch.object(controller, listar, return_value=True), patch.object(controller, "ler_id", return_value=1), patch.object(controller, buscar, return_value=Mock()), patch("builtins.input", return_value="n"), redirect_stdout(io.StringIO()):
+                with patch(modulo + ".MongoQueries") as mongo, patch.object(controller, listar, return_value=True), patch.object(controller, "ler_id", return_value=1), patch.object(controller, buscar, return_value=Mock()), patch("builtins.input", return_value="n"), redirect_stdout(io.StringIO()):
                     self.assertIs(getattr(controller, metodo)(), False)
-                oracle.return_value.write.assert_not_called()
+                mongo.return_value.db.__getitem__.return_value.delete_one.assert_not_called()
+                mongo.return_value.close.assert_called_once()

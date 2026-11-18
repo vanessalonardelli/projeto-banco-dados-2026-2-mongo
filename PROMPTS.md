@@ -320,3 +320,53 @@ Resposta recebida: Confirmação de que o código e a documentação atendem aos
 O que foi feito com a resposta: As pendências foram repassadas ao grupo para conclusão antes do prazo de entrega.
 
 Responsável: Carlos Henrique Fraga
+
+
+## Lucas Aguiar — C3 MongoDB
+
+### Prompt Lucas C3 001 — Migração do módulo de manutenções e integração
+
+Data: 17/11/2026
+
+Fonte: ChatGPT em modo Work (OpenAI)
+
+Pedido (resumo): Adaptar a contribuição de manutenções para MongoDB, integrar o relatório de relacionamentos e o programa principal e verificar o funcionamento, respeitando o escopo dos demais integrantes.
+
+Resposta recebida: Implementação de CRUD nativo MongoDB, conversões de datas e custos, validação da referência a equipamento, relatório com dois `$lookup` e adequação do tratamento de erros. Foram preparados testes automatizados e documentação da C3.
+
+Aplicação da resposta: Código preparado em cópia isolada, com 68 testes aprovados no ambiente de desenvolvimento, incluindo 10 em MongoDB real 7.0.16. Controladoras de fornecedores/equipamentos, conexão, migração, splash e relatório de custo por equipamento preservados. A aplicação na VM MongoDB 4.4 e a publicação dos commits ainda estão pendentes.
+
+Responsável: Lucas Aguiar
+
+### Prompt Lucas C3 002 — Preparação local sem tentativas de senha
+
+Data: 17/11/2026
+
+Fonte: ChatGPT em modo Work (OpenAI)
+
+Pedido (resumo): Consolidar a preparação do ambiente e eliminar a dependência de tentativas de autenticação no Oracle para iniciar o trabalho da C3.
+
+Resposta recebida: Leitura das tabelas LABDATABASE pelo SQL*Plus do contêiner local com autenticação do sistema operacional, validação dos registros e carga em MongoDB vazio. Instalador com conferência da branch, dos arquivos e backup, limitado aos arquivos da contribuição.
+
+Aplicação da resposta: Procedimento preparado e verificações automatizadas adicionadas. A origem Oracle não recebe comandos de alteração de dados ou de credenciais; bancos MongoDB com documentos são preservados. O acesso real ao Oracle da VM ainda precisa ser executado. O procedimento não publica commits e não comprova, por si só, que a entrega acadêmica está concluída.
+
+Responsável: Lucas Aguiar
+
+### Complemento — Correção da duração da conexão nos testes
+
+A primeira execução na VM aprovou os 58 testes unitários e falhou nos testes de integração com `Cannot use MongoClient after close`. O objeto MongoQueries era temporário no caminho de configuração local e seu destrutor encerrava o cliente. Foi mantida uma referência ao proprietário durante toda a execução de cada teste. O problema foi reproduzido com autenticação e sem URI alternativa; após a correção, os 68 testes passaram no ambiente MongoDB 7.0.16. A nova versão do instalador aceita os arquivos exatos da versão anterior e preserva outras alterações locais. A nova execução na VM MongoDB 4.4 permanece pendente.
+
+### Complemento — Conferência do esquema Oracle de origem
+
+Após a correção da duração da conexão, os 68 testes passaram na VM MongoDB 4.4. A leitura Oracle retornou ORA-00904 antes da carga. A consulta fixa a LABDATABASE foi substituída por inspeção do catálogo, verificação das colunas das três tabelas e seleção de esquema compatível, com preferência por origem preenchida. Nenhum esquema ou registro Oracle foi alterado. Foram adicionados seis testes de seleção/exportação, totalizando 74. A nova extração Oracle ainda depende da execução na VM.
+
+
+### Prompt Lucas C3 003 — Consolidação da validação
+
+Data: 17/11/2026
+
+Fonte: ChatGPT em modo Work (OpenAI)
+
+Pedido (resumo): Consolidar a configuração local, a preparação da base de demonstração e a validação da contribuição C3.
+
+Aplicação da resposta: Os 74 testes passaram na VM com MongoDB 4.4. Foi criada a origem de demonstração LUCAS_C3_DEMO_75BACDB1 usando o SQL versionado do grupo, e seus dados foram migrados do Oracle para o MongoDB: 3 fornecedores, 4 equipamentos e 5 manutenções. Os dois relatórios foram conferidos no programa: Impressora com 2 manutenções e custo total 430,50; relatório de relacionamentos com os 5 registros esperados. Publicação da contribuição e vídeo permanecem pendentes.

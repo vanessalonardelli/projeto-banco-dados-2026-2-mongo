@@ -12,6 +12,7 @@ class TestMenuManutencoes(unittest.TestCase):
         self.controller = MagicMock()
         self.manutencao = Manutencao(EquipamentoTeste(3), date(2026, 10, 25),
                                     "Preventiva", "Agendada", "Revisão", "1.00", 7)
+        self.controller.listar_equipamentos.return_value = True
         self.controller.listar.return_value = [self.manutencao]
         self.controller.buscar_por_id.return_value = self.manutencao
         self.controller.carregar_equipamento.side_effect = EquipamentoTeste
@@ -76,6 +77,19 @@ class TestMenuManutencoes(unittest.TestCase):
         self.executar(["4", "99", "0"])
         self.controller.remover.assert_not_called()
         self.assertIn("Manutenção não encontrada.", self.saidas)
+
+    def test_sem_equipamentos_nao_pede_dados_nem_insere(self):
+        self.controller.listar_equipamentos.return_value = False
+        self.executar(["2", "0"])
+        self.controller.carregar_equipamento.assert_not_called()
+        self.controller.inserir.assert_not_called()
+
+    def test_equipamentos_sao_listados_antes_do_id(self):
+        eventos = []
+        self.controller.listar_equipamentos.side_effect = lambda: eventos.append("listar") or True
+        self.controller.carregar_equipamento.side_effect = lambda id_: eventos.append("buscar") or EquipamentoTeste(id_)
+        self.executar(["2", "3", "25/10/2026", "Preventiva", "Agendada", "Revisão", "12,34", "0"])
+        self.assertEqual(eventos, ["listar", "buscar"])
 
 
 if __name__ == "__main__":

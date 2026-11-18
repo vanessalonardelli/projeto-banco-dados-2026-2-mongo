@@ -16,6 +16,8 @@ def listar_manutencoes(controller, saida=print):
 
 
 def ler_dados(controller, entrada, id_manutencao=None):
+    if not controller.listar_equipamentos():
+        return None
     equipamento = controller.carregar_equipamento(int(entrada("ID do equipamento: ")))
     data = datetime.strptime(entrada("Data (DD/MM/AAAA): "), "%d/%m/%Y").date()
     tipo = entrada("Tipo de manutenção: ")
@@ -28,6 +30,8 @@ def ler_dados(controller, entrada, id_manutencao=None):
 def inserir_manutencao(controller, entrada=None, saida=print):
     entrada = entrada or input
     manutencao = ler_dados(controller, entrada)
+    if manutencao is None:
+        return None
     id_manutencao = controller.inserir(manutencao)
     saida(f"Manutenção inserida com ID {id_manutencao}.")
     saida(manutencao.to_string())
@@ -45,7 +49,10 @@ def atualizar_manutencao(controller, entrada=None, saida=print):
         return None
     saida(atual.to_string())
     saida("Informe os novos dados de todos os campos:")
-    if controller.atualizar(ler_dados(controller, entrada, id_manutencao)):
+    novos_dados = ler_dados(controller, entrada, id_manutencao)
+    if novos_dados is None:
+        return None
+    if controller.atualizar(novos_dados):
         atualizada = controller.buscar_por_id(id_manutencao)
         saida("Manutenção atualizada.")
         if atualizada is not None:

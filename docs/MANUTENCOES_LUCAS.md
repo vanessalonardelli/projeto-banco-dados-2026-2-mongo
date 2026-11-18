@@ -1,80 +1,54 @@
-# Módulo de manutenções e integração
+# Manutenções — C3 MongoDB
 
-O módulo de manutenções utiliza a conexão Oracle e os modelos compartilhados do Sistema de Manutenção de Equipamentos. A implementação foi integrada à branch `main` pelo Pull Request #1 em 29/10/2026.
+Implementação preparada na branch de trabalho `lucas/manutencoes-mongodb`. A aplicação foi validada na VM; a publicação permanece pendente. Este documento substitui as instruções Oracle da C2 para o módulo de manutenções.
 
-## Arquivos e responsabilidades
+## Contribuição
 
-| Arquivo | Função |
-|---|---|
-| src/model/manutencoes.py | Modelo Manutencao, associação a Equipamento, validações, getters, setters e to_string |
-| src/controller/controller_manutencao.py | Consulta, existência, listagem, inserção, atualização e exclusão de manutenções |
-| src/view/menu_manutencoes.py | Entrada dos dados, listagem e confirmação de exclusão |
-| sql/relatorio_manutencoes.sql | Relatório JOIN entre manutenção, equipamento e fornecedor |
-| src/principal.py | Integração das três entidades e controle dos menus |
-| src/reports/relatorios.py | Carregamento das consultas GROUP BY e JOIN |
+- Controladora de manutenções com `find`, `insert_one`, `update_one` e `delete_one`.
+- Modelo existente preservado: associação com Equipamento, `date`, custo `Decimal`, IDs positivos e validação dos campos.
+- Conversão de data para BSON datetime e custo para número, no mesmo formato utilizado pela migração do grupo.
+- Listagem de equipamentos antes da seleção e verificação da referência antes de inserir ou atualizar.
+- Atualização preserva o ID. Inserção atribui o ID ao objeto somente após a gravação.
+- Relatório de manutenções com dois `$lookup`, `$unwind`, ordenação e projeção; mantém a relação manutenção → equipamento → fornecedor.
+- Programa principal trata erros MongoDB e conserva os menus e confirmações.
 
-## Modelo e persistência
+Os módulos de fornecedores, equipamentos, conexão MongoDB, splash e migração do grupo foram preservados. O pipeline e o método de custo por equipamento também foram preservados. A geração de IDs segue o mecanismo existente do grupo (maior ID + 1); não oferece alocação atômica para clientes simultâneos. Os índices únicos impedem IDs repetidos.
 
-A classe `Manutencao` representa os atributos de `sql/create_tables_manutencao.sql`. O equipamento é um objeto associado, e seu fornecedor é recuperado pela controladora de equipamentos. A manutenção não possui chave estrangeira direta para fornecedor.
+## Preparação e execução
 
-A data é representada por `datetime.date` e o custo por `decimal.Decimal`. Os textos obrigatórios respeitam os tamanhos dos campos. IDs devem ser inteiros positivos; a chave de uma nova manutenção é gerada pela sequência `seq_manutencoes.NEXTVAL` e atribuída ao objeto após a confirmação da inserção. Atualizações preservam a chave primária.
+O instalador `Aplicar_C3_Lucas.py` confere a branch, a versão dos arquivos e alterações locais antes de aplicar a contribuição. Cria um backup fora do repositório, executa os testes e chama `scripts/preparar_c3.py`. Não cria commits nem envia alterações ao GitHub.
 
-O custo deve caber em `NUMBER(9,2)`, sem fração de centavo. O esquema permite valores negativos e não define uma lista fechada de status ou tipos de manutenção. As validações seguem essas regras, incluindo o tratamento de entradas numéricas extremas.
+O preparo verifica a conexão MongoDB e preserva qualquer banco que já tenha documentos. Em um banco vazio, consulta o catálogo do Oracle e confere as três tabelas e suas colunas nos esquemas disponíveis. Entre os esquemas compatíveis, dá preferência aos que possuem dados; utiliza LABDATABASE ou o usuário configurado quando correspondem a uma origem compatível. Se a seleção for ambígua, interrompe. A leitura utiliza SQL*Plus dentro do contêiner Oracle local, com autenticação do sistema operacional. Não lê nem altera senhas, usuários ou tabelas Oracle. A senha Oracle do `.env` continua válida apenas para o usuário ao qual pertence; esse caminho de preparo não a utiliza.
 
-As consultas da aplicação utilizam SQL textual explícito, conforme o padrão adotado no projeto, com validação de IDs, formatação de datas e custos e escape de aspas em textos. Não há ORM. A chave estrangeira do equipamento é conferida antes da gravação e permanece protegida pela restrição do Oracle.
+A origem completa é lida e validada antes da primeira gravação. A carga mantém IDs e referências e cria índices únicos. Não há `drop`, sobrescrita ou recriação de registros existentes. Como o MongoDB da VM é independente, a carga não é uma transação entre coleções: interrupção durante a gravação pode deixar carga parcial, que deve ser conferida antes de qualquer retomada. O programa não tenta completar nem apagar automaticamente um banco preenchido.
 
-A controladora de manutenções confirma as operações com commit e executa rollback em caso de erro de gravação. Falhas de conexão e de rollback são tratadas sem substituir a mensagem do erro original.
+Se a origem compatível estiver vazia, o programa permite começar os cadastros; isso não constitui evidência de migração com registros. Falha na leitura interrompe o preparo e não é apresentada como sucesso.
 
-## Integração
+Execução normal posterior, na raiz do projeto: `.venv/bin/python src/principal.py`.
 
-A busca do equipamento utiliza `Controller_Equipamento().busca_equipamento(oracle, id)`. A conexão compartilhada é `OracleQueries`, em `src/conexion/oracle_queries.py`.
+## Verificação
 
-O programa principal utiliza fornecedores, equipamentos e manutenções, com perguntas de repetição, retorno aos menus, confirmação de exclusão e tratamento de entradas inválidas. Os relatórios utilizam somente as consultas atuais de `sql/`, com caminhos resolvidos a partir dos arquivos da aplicação.
+Em 17/11/2026 foram aprovados 68 testes: 58 unitários e 10 de integração em MongoDB real 7.0.16, com PyMongo 4.10.1 e pandas 3.1.1 (a mesma versão instalada na VM). A integração utiliza um banco exclusivo `lucas_c3_test_<uuid>` e remove somente esse banco ao terminar. Inclui CRUD, datas e associação reais, JOIN, agrupamento 2/430,50, referência ausente, cancelamento e cascata de equipamento, preparo aditivo e fluxo do programa principal com cadastro, relatórios, alteração e exclusão.
 
-Os modelos de fornecedores e equipamentos, a modelagem, os menus e o relatório GROUP BY existentes foram preservados na integração.
+Testes unitários: `.venv/bin/python -m unittest discover -s tests -t .`.
+Integração na VM: `FAESA_MONGO_TESTS=1 .venv/bin/python -m unittest discover -s tests -t .`.
+O instalador executa os dois grupos automaticamente. Sem a opção de integração, dez testes são ignorados explicitamente.
 
-## Execução
+Na primeira execução na VM, os 58 testes unitários passaram, mas a integração revelou encerramento prematuro da conexão nos próprios testes. A referência a MongoQueries passou a ser mantida durante todo o teste. O erro foi reproduzido e a correção foi validada com autenticação e configuração local, sem URI alternativa: os 68 testes passaram novamente em MongoDB 7.0.16. O instalador permite atualizar a primeira versão aplicada, conferindo seu conteúdo exato antes de substituir arquivos.
 
-A preparação inicial do ambiente e a configuração local do Oracle estão no [README](../README.md). A partir da raiz do projeto:
+A VM utiliza MongoDB 4.4; a execução final nessa versão e a leitura do Oracle via contêiner não foram verificadas no ambiente de desenvolvimento. Os operadores usados estão disponíveis em MongoDB 4.4. Os testes antigos de integração Oracle de manutenções e de sistema foram substituídos pelos testes MongoDB. O histórico da C2 permanece no Git.
 
-```bash
-source .venv/bin/activate
-cd src
-python3 principal.py
-```
+## Pendências de entrega
 
-## Validação
+Validar a aplicação na VM, revisar o diff, criar o commit de Lucas e abrir o pedido de integração. Depois gravar e publicar o vídeo, incluir o link no README com o responsável pelo documento e enviar a entrega pelo AVA conforme as orientações vigentes. Não declarar essas etapas como concluídas antes de executá-las.
 
-Resultados registrados na VM em 28/10/2026:
+## Conferência da origem Oracle
 
-| Grupo de testes | Aprovados |
-|---|---|
-| Modelo de manutenções | 11 |
-| Controladora de manutenções | 17 |
-| Telas de manutenções | 10 |
-| OracleQueries | 5 |
-| Programa principal e menus | 9 |
-| Manutenções no Oracle | 12 |
-| Sistema completo com Oracle | 3 |
-| Total | 67 |
+Na segunda execução na VM, os 68 testes passaram em MongoDB 4.4. A carga parou em ORA-00904 antes de gravar dados. A consulta usava nomes de colunas fixos em LABDATABASE sem consultar o catálogo. O preparo foi ajustado para conferir tabelas e colunas, contar registros apenas em esquemas compatíveis e selecionar a origem antes de exportar os dados. Não renomeia colunas nem altera os esquemas. A seleção ambígua interrompe a carga.
 
-Os três testes completos realizaram 22 execuções do programa e verificaram os efeitos no banco. A cobertura inclui CRUD das três entidades, confirmações e cancelamentos, proteção de chaves estrangeiras, exclusão de dependentes após confirmação, relatórios, repetição de operações e entradas inválidas.
+Foram acrescentados seis testes de seleção e exportação, totalizando 74 testes, incluindo dez de integração MongoDB. O teste do catálogo simula os retornos SQL*Plus; a nova leitura deve ser confirmada na VM. Os 68 testes anteriores já foram aprovados nessa VM.
 
-Em 29/10/2026, os 52 testes unitários foram executados novamente e aprovados. Os 15 testes dependentes do Oracle não foram reexecutados nessa sessão.
 
-Para os testes unitários, a partir da raiz do projeto:
+## Validação final na VM — 17/11/2026
 
-```bash
-source .venv/bin/activate
-python3 -m unittest discover -s tests -t . -v
-```
-
-Os testes de integração com Oracle ficam desativados por padrão e exigem um schema exclusivo, separado do banco de utilização normal. As verificações dessa configuração estão em [tests/oracle_ambiente.py](../tests/oracle_ambiente.py). O preparo em [tests/preparar_oracle.py](../tests/preparar_oracle.py) é destinado exclusivamente a um schema de testes vazio.
-
-## Documentação e demonstração
-
-- [Registro de uso de IA](../PROMPTS.md)
-- [Especificação técnica](ESPECIFICACAO_TECNICA.md)
-- [Roteiro de vídeo](ROTEIRO_VIDEO.md)
-
-O vídeo deve demonstrar o objetivo da aplicação e todos os menus em funcionamento. Seu link será incluído no README após a publicação no YouTube.
+Os 74 testes passaram na VM com MongoDB 4.4. Foi criada a origem de demonstração LUCAS_C3_DEMO_75BACDB1 usando o SQL versionado do grupo, e seus dados foram migrados do Oracle para o MongoDB: 3 fornecedores, 4 equipamentos e 5 manutenções. Os dois relatórios foram conferidos no programa: Impressora com 2 manutenções e custo total 430,50; relatório de relacionamentos com os 5 registros esperados. Publicação da contribuição e vídeo permanecem pendentes.

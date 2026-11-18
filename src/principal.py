@@ -1,4 +1,4 @@
-from oracledb import Error as OracleError
+from pymongo.errors import PyMongoError
 
 from utils import config
 from utils.splash_screen import SplashScreen
@@ -72,15 +72,15 @@ def executar_com_tratamento(operacao, opcao):
         return operacao(opcao)
     except (ValueError, RuntimeError) as erro:
         print(str(erro))
-    except OracleError:
-        print("Não foi possível concluir a operação no Oracle. Verifique a conexão e os dados informados.")
+    except PyMongoError:
+        print("Não foi possível concluir a operação no MongoDB. Verifique a conexão e os dados informados.")
 
 
 def mostrar_splash():
     try:
         print(tela_inicial.get_updated_screen())
-    except (OracleError, RuntimeError):
-        print("Não foi possível consultar as contagens. Confira a configuração e a conexão Oracle.")
+    except (PyMongoError, RuntimeError):
+        print("Não foi possível consultar as contagens. Confira a configuração e a conexão MongoDB.")
 
 
 def submenu_operacoes(opcao):
