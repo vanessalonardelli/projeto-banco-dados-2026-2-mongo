@@ -19,8 +19,6 @@ MENU_ENTIDADES = """Entidades
 0 - Voltar
 """
 
-# Consulta de contagem de registros por tabela
-QUERY_COUNT = 'select count(1) as total_{tabela} from {tabela}'
 
 def clear_console(wait_time:int=3):
     '''
