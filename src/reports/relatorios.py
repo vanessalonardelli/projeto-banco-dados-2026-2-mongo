@@ -1,18 +1,10 @@
-from pathlib import Path
-
 import pandas as pd
 
 from conexion.mongo_queries import MongoQueries
-from conexion.oracle_queries import OracleQueries
 
 
 class Relatorio:
     def __init__(self):
-        pasta_sql = Path(__file__).resolve().parents[1] / "sql"
-        self.query_relatorio_manutencoes = (
-            pasta_sql / "relatorio_manutencoes.sql"
-        ).read_text().strip().removesuffix(";")
-
         # No MongoDB a consulta fica no código: o pipeline de agregação abaixo
         # equivale ao LEFT JOIN + GROUP BY da C2
         self.pipeline_custo_por_equipamento = [
@@ -49,14 +41,6 @@ class Relatorio:
             {"$sort": {"equipamento": 1}}
         ]
 
-    def _exibir(self, query, titulo):
-        with OracleQueries() as oracle:
-            dados = oracle.sqlToDataFrame(query)
-        print(titulo)
-        print(dados.to_string(index=False) if not dados.empty else "Nenhum registro para exibir.")
-        input("Pressione Enter para voltar aos relatórios.")
-        return dados
-
     def get_relatorio_custo_por_equipamento(self):
         # Cria uma conexão com o MongoDB e executa a agregação
         mongo = MongoQueries()
@@ -81,5 +65,41 @@ class Relatorio:
         return dados
 
     def get_relatorio_manutencoes(self):
-        return self._exibir(self.query_relatorio_manutencoes,
-                            "Manutenções com Equipamento e Fornecedor")
+        # INNER JOIN da C2: cada manutenção precisa de equipamento e fornecedor.
+        pipeline = [
+            {"$lookup": {"from": "equipamentos", "localField": "id_equipamento",
+                         "foreignField": "id_equipamento", "as": "equipamento"}},
+            {"$unwind": "$equipamento"},
+            {"$lookup": {"from": "fornecedores", "localField": "equipamento.id_fornecedor",
+                         "foreignField": "id_fornecedor", "as": "fornecedor"}},
+            {"$unwind": "$fornecedor"},
+            {"$sort": {"data_manutencao": 1, "id_manutencao": 1}},
+            {"$project": {
+                "_id": 0, "id_manutencao": 1, "id_equipamento": 1,
+                "equipamento": "$equipamento.nome", "modelo": "$equipamento.modelo",
+                "numero_serie": "$equipamento.numero_serie",
+                "id_fornecedor": "$fornecedor.id_fornecedor",
+                "fornecedor": "$fornecedor.nome", "data_manutencao": 1,
+                "tipo_manutencao": 1, "status": 1, "descricao": 1, "custo": 1,
+            }},
+        ]
+        mongo = MongoQueries()
+        mongo.connect()
+        try:
+            documentos = list(mongo.db["manutencoes"].aggregate(pipeline))
+        finally:
+            mongo.close()
+        colunas = ["id_manutencao", "id_equipamento", "equipamento", "modelo",
+                   "numero_serie", "id_fornecedor", "fornecedor", "data_manutencao",
+                   "tipo_manutencao", "status", "descricao", "custo"]
+        dados = pd.DataFrame(documentos, columns=colunas)
+        exibicao = dados.copy()
+        if not exibicao.empty:
+            exibicao["data_manutencao"] = pd.to_datetime(
+                exibicao["data_manutencao"]
+            ).dt.strftime("%d/%m/%Y")
+            exibicao["custo"] = exibicao["custo"].map(lambda valor: f"{valor:.2f}")
+        print("Manutenções com Equipamento e Fornecedor")
+        print(exibicao.to_string(index=False) if not exibicao.empty else "Nenhum registro para exibir.")
+        input("Pressione Enter para voltar aos relatórios.")
+        return dados
