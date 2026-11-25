@@ -532,5 +532,9 @@ Pedido (resumo): Consolidar a configuração local, a preparação da base de de
 
 Aplicação da resposta: Os 74 testes passaram na VM com MongoDB 4.4. Foi criada a origem de demonstração LUCAS_C3_DEMO_75BACDB1 usando o SQL versionado do grupo, e seus dados foram migrados do Oracle para o MongoDB: 3 fornecedores, 4 equipamentos e 5 manutenções. Os dois relatórios foram conferidos no programa: Impressora com 2 manutenções e custo total 430,50; relatório de relacionamentos com os 5 registros esperados. Publicação da contribuição e vídeo permanecem pendentes.
 
-### Carlos Henrique Fraga
+#### Atualização — Conclusão das pendências
+
+As pendências citadas nos registros acima foram concluídas: as alterações foram publicadas na branch main, o sistema foi testado na VM com MongoDB 4.4 pelo grupo, a atualização de manutenções passou a manter o valor atual quando o campo é deixado em branco e o vídeo demonstrativo foi publicado, com o link no README.
+
+Responsável: Lucas Aguiar
 
