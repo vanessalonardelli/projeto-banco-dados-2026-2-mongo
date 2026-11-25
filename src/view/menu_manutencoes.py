@@ -15,15 +15,41 @@ def listar_manutencoes(controller, saida=print):
     return bool(manutencoes)
 
 
-def ler_dados(controller, entrada, id_manutencao=None):
+def ler_id(valor):
+    try:
+        identificador = int(valor)
+    except (TypeError, ValueError):
+        raise ValueError("ID inválido. Digite apenas números.") from None
+    if identificador <= 0:
+        raise ValueError("ID inválido. Digite apenas números.")
+    return identificador
+
+
+def ler_dados(controller, entrada, id_manutencao=None, atual=None):
     if not controller.listar_equipamentos():
         return None
-    equipamento = controller.carregar_equipamento(int(entrada("ID do equipamento: ")))
-    data = datetime.strptime(entrada("Data (DD/MM/AAAA): "), "%d/%m/%Y").date()
-    tipo = entrada("Tipo de manutenção: ")
-    status = entrada("Status: ")
-    descricao = entrada("Descrição: ")
-    custo = entrada("Custo (ex.: 280,50): ").strip().replace(",", ".")
+
+    def ler_campo(rotulo, valor_atual=None):
+        mensagem = (f"{rotulo} [{valor_atual}]: " if valor_atual is not None
+                    else f"{rotulo}: ")
+        valor = entrada(mensagem).strip()
+        return str(valor_atual) if valor == "" and valor_atual is not None else valor
+
+    id_equipamento = ler_id(ler_campo(
+        "ID do equipamento", atual.get_id_equipamento() if atual else None
+    ))
+    equipamento = controller.carregar_equipamento(id_equipamento)
+    data = datetime.strptime(ler_campo(
+        "Data (DD/MM/AAAA)",
+        atual.get_data_manutencao().strftime("%d/%m/%Y") if atual else None
+    ), "%d/%m/%Y").date()
+    tipo = ler_campo("Tipo de manutenção", atual.get_tipo_manutencao() if atual else None)
+    status = ler_campo("Status", atual.get_status() if atual else None)
+    descricao = ler_campo("Descrição", atual.get_descricao() if atual else None)
+    custo = ler_campo(
+        "Custo (ex.: 280,50)",
+        f"{atual.get_custo():.2f}".replace(".", ",") if atual else None
+    ).replace(",", ".")
     return Manutencao(equipamento, data, tipo, status, descricao, custo, id_manutencao)
 
 
@@ -42,14 +68,14 @@ def atualizar_manutencao(controller, entrada=None, saida=print):
     entrada = entrada or input
     if not listar_manutencoes(controller, saida):
         return None
-    id_manutencao = int(entrada("ID da manutenção: "))
+    id_manutencao = ler_id(entrada("ID da manutenção: "))
     atual = controller.buscar_por_id(id_manutencao)
     if atual is None:
         saida("Manutenção não encontrada.")
         return None
     saida(atual.to_string())
-    saida("Informe os novos dados de todos os campos:")
-    novos_dados = ler_dados(controller, entrada, id_manutencao)
+    saida("Informe os novos dados. Deixe em branco para manter o valor atual.")
+    novos_dados = ler_dados(controller, entrada, id_manutencao, atual=atual)
     if novos_dados is None:
         return None
     if controller.atualizar(novos_dados):
@@ -66,7 +92,7 @@ def excluir_manutencao(controller, entrada=None, saida=print):
     entrada = entrada or input
     if not listar_manutencoes(controller, saida):
         return None
-    id_manutencao = int(entrada("ID da manutenção: "))
+    id_manutencao = ler_id(entrada("ID da manutenção: "))
     atual = controller.buscar_por_id(id_manutencao)
     if atual is None:
         saida("Manutenção não encontrada.")
