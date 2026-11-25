@@ -161,4 +161,4 @@ Os detalhes dos testes estão na [documentação técnica](docs/MANUTENCOES_LUCA
 
 ## Vídeo demonstrativo
 
-Link do YouTube: a adicionar após a publicação.
+[Assistir ao vídeo demonstrativo no YouTube](https://youtu.be/ZCocDU3MUTc)
